@@ -1,7 +1,7 @@
 # My Day — personal daily brief and "Waiting on me"
 
-> Status: **Phases 1–4 done** (deadline guard, goals-at-risk evidence tool, `GET /api/me/waiting-on-me`, the My Day
-> page). The rest is design; each phase updates this file and [PROGRESS.md](../PROGRESS.md) as it lands.
+> Status: **Phases 1–5 done** (deadline guard, goals-at-risk evidence tool, `GET /api/me/waiting-on-me`, the My Day
+> page, one-click actions). The rest is design; each phase updates this file and [PROGRESS.md](../PROGRESS.md) as it lands.
 
 My Day is a personal landing page for the signed-in person, about their own work. It has four sections:
 **Waiting on me**, **What changed on my work since my last visit**, **What's blocking my work**, and **Coming up**.
@@ -83,6 +83,22 @@ confirmed in Phase 3 and is what `GET /api/me/waiting-on-me` does.
 - **Fix found on the way:** the update composer lost a preset project on its first open, because the project options
   load after the form resets. It now re-applies the preset once they arrive. This affects every "share an update on
   this project" button, not only My Day.
+
+### One-click actions (Phase 5)
+
+| Action | Shown when the server lists | Existing endpoint |
+| --- | --- | --- |
+| **Resolve** a blocker, with a required resolution note | `resolve_blocker` (`canManageBlocker` and the transition is allowed) | `POST /api/blockers/:id/transition` with the item's `version` |
+| **Quick update**, one field; "More detail" opens the full composer | `share_update` | `POST /api/updates` (`publish: true`, the item's project) |
+| **Mark resolved** or **Change state** on a dependency | `update_dependency` (`canEdit` on either project) | `PATCH /api/dependencies/:id` |
+
+- **No new endpoint.** WorkMesh has no "acknowledge" for dependencies, so the dependency action changes its state,
+  as the Dependencies page already does. This was confirmed instead of adding an acknowledge endpoint.
+- **Optimistic, with rollback.** The item leaves the inbox (or changes state) at once. If the server refuses, it comes
+  back and the server's message is shown; a version conflict also refetches.
+- **Only the inbox refetches** afterwards. Waiting on me has its own query, seeded from the brief, so the brief keeps
+  its "since my last visit" window until the page is reloaded.
+- Every write keeps its existing authorization, CSRF, Zod validation, concurrency check and audit log.
 
 ### Optional "Summarize my day" (Phase 4, only when `COPILOT_ENABLED=true`)
 

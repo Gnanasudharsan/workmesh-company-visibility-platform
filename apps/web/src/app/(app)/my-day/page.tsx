@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/card";
 import { ErrorState, LoadingCards } from "@/components/ui/feedback";
 import { api, useApi, useMe } from "@/lib/hooks";
 import { useUi } from "@/lib/store";
-import type { CopilotStatus, MyDayBrief } from "@/lib/types";
+import type { CopilotStatus, MyDayBrief, WaitingOnMe } from "@/lib/types";
 
 /**
  * My Day: a personal brief for the signed-in person, about their own work. Every section is
@@ -20,6 +20,9 @@ export default function MyDayPage() {
   const { data: me } = useMe();
   const { data, error, isLoading, refetch } = useApi<MyDayBrief>("/me/my-day", { refetchOnWindowFocus: false });
   const { data: copilot } = useApi<CopilotStatus>(me?.active ? "/copilot/status" : null, { retry: false, staleTime: 300_000 });
+  // Waiting on me has its own query, seeded from the brief, so one-click actions refresh just the
+  // inbox and the brief keeps its "since my last visit" window until the page is reloaded.
+  const { data: inbox } = useApi<WaitingOnMe>(data ? "/me/waiting-on-me" : null, { initialData: data?.waiting, staleTime: 60_000, refetchOnWindowFocus: false });
   const openComposer = useUi((s) => s.openComposer);
   const visited = useRef(false);
 
@@ -55,7 +58,7 @@ export default function MyDayPage() {
           {copilot?.enabled && <Reveal.Item><DaySummary /></Reveal.Item>}
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <div className="min-w-0 space-y-5">
-              <Reveal.Item><WaitingSection data={data.waiting} onShareUpdate={share} /></Reveal.Item>
+              <Reveal.Item><WaitingSection data={inbox ?? data.waiting} onShareUpdate={share} /></Reveal.Item>
               <Reveal.Item><ChangesSection changes={data.changes} since={data.since} firstVisit={data.firstVisit} /></Reveal.Item>
             </div>
             <div className="min-w-0 space-y-5">

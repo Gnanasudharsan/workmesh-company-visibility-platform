@@ -11,10 +11,11 @@ test("Journey I — Maya lands on My Day, about her own work only", async ({ pag
   await expect(page.getByRole("heading", { level: 1, name: "My Day, Maya" })).toBeVisible();
   for (const name of SECTIONS) await expect(page.getByRole("heading", { name })).toBeVisible();
 
-  // Her update is due on Checkout Launch; sharing one opens the composer on that project.
+  // Her update is due on Checkout Launch; "More detail" opens the full composer on that project.
   const waiting = page.getByRole("list", { name: "Waiting on me" });
   await expect(waiting.getByRole("link", { name: "Checkout Launch" })).toBeVisible();
-  await waiting.getByRole("button", { name: "Share an update on Checkout Launch" }).click();
+  await waiting.getByRole("button", { name: "Quick update on Checkout Launch" }).click();
+  await waiting.getByRole("button", { name: "More detail" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Project")).toHaveValue(/[0-9a-f-]{36}/);
   await expect(dialog.getByLabel("Project").locator("option:checked")).toHaveText("Checkout Launch (CHK)");
@@ -27,6 +28,24 @@ test("Journey I — Maya lands on My Day, about her own work only", async ({ pag
   expect(JSON.stringify(brief.body)).not.toContain("Atlas");
   // Opening the page recorded the visit.
   expect(brief.body.firstVisit).toBe(false);
+});
+
+test("Journey I — Maya shares a quick update from Waiting on me, and it stays done", async ({ page }) => {
+  await login(page, USERS.maya);
+  const waiting = page.getByRole("list", { name: "Waiting on me" });
+  await waiting.getByRole("button", { name: "Quick update on Checkout Launch" }).click();
+  // The note is required.
+  await waiting.getByRole("button", { name: "Share update" }).click();
+  await expect(waiting.getByRole("alert")).toHaveText("Add a short note about what you're focused on.");
+  await waiting.getByLabel(/What are you focused on\?/).fill("E2E: checkout copy review from My Day");
+  await waiting.getByRole("button", { name: "Share update" }).click();
+  await expect(page.getByText("Update shared")).toBeVisible();
+  await expect(waiting.getByRole("link", { name: "Checkout Launch" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Waiting on me" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Waiting on me" }).getByRole("link", { name: "Checkout Launch" })).toHaveCount(0);
+  const updates = await apiGet<Array<{ currentFocus: string; project: { name: string } | null }>>(page, "/updates?authorId=me");
+  expect(updates.body.find((u) => u.currentFocus === "E2E: checkout copy review from My Day")?.project?.name).toBe("Checkout Launch");
 });
 
 test("Journey I — Daniel sees the dependency he owns and confirmed problems kept apart from potential impact", async ({ page }) => {

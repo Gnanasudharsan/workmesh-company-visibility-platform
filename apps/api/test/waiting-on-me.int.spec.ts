@@ -176,6 +176,47 @@ describe("Waiting on me", () => {
     }
   });
 
+  describe("one-click actions go through the existing write endpoints", () => {
+    it("resolves a listed blocker only with a resolution note, and it leaves the inbox", async () => {
+      const blocker = await prisma.blocker.create({
+        data: { organizationId: seed.northstar.orgId, title: "One-click resolve test", projectId: seed.work.projects.ATL!, reporterId: seed.northstar.people.elena!, severity: "LOW", state: "OPEN", visibility: "PROJECT" },
+      });
+      const item = (await inbox("elena")).items.find((i) => i.id === blocker.id)!;
+      expect(item.actions).toContain("resolve_blocker");
+      const res = await c.elena!.post(`/api/blockers/${blocker.id}/transition`, { state: "RESOLVED", version: item.blocker!.version }).expect(422);
+      expect(res.body.code).toBe("RESOLUTION_REQUIRED");
+      await c.elena!.post(`/api/blockers/${blocker.id}/transition`, { state: "RESOLVED", version: item.blocker!.version, resolutionNotes: "Data room opened" }).expect(200);
+      expect(ids((await inbox("elena")).items, "blocker")).not.toContain(blocker.id);
+      // A stale version is a conflict, so the UI can roll back.
+      await c.elena!.post(`/api/blockers/${blocker.id}/transition`, { state: "REOPENED", version: item.blocker!.version }).expect(409);
+      // The audit log records it; nobody without access sees the blocker at all.
+      expect(await prisma.auditEvent.count({ where: { action: "blocker.resolved", resourceId: blocker.id } })).toBe(1);
+      await c.maya!.post(`/api/blockers/${blocker.id}/transition`, { state: "REOPENED", version: item.blocker!.version + 1 }).expect(404);
+    });
+
+    it("changes a listed dependency's state, and a resolved one leaves the inbox", async () => {
+      const item = (await inbox("daniel")).items.find((i) => i.type === "dependency" && i.actions.includes("update_dependency"))!;
+      expect(item).toBeDefined();
+      const before = item.dependency!.state;
+      try {
+        await c.daniel!.patch(`/api/dependencies/${item.id}`, { state: "BLOCKED" }).expect(200);
+        expect((await inbox("daniel")).items.find((i) => i.id === item.id)?.dependency?.state).toBe("BLOCKED");
+        await c.daniel!.patch(`/api/dependencies/${item.id}`, { state: "RESOLVED" }).expect(200);
+        expect(ids((await inbox("daniel")).items, "dependency")).not.toContain(item.id);
+        await c.daniel!.patch(`/api/dependencies/${item.id}`, { state: "NOT_A_STATE" }).expect(400);
+      } finally {
+        await c.daniel!.patch(`/api/dependencies/${item.id}`, { state: before }).expect(200);
+      }
+    });
+
+    it("clears an update that was due once I share a quick update", async () => {
+      const due = (await inbox("sam")).items.find((i) => i.type === "update_due")!;
+      expect(due.actions).toEqual(["share_update"]);
+      await c.sam!.post("/api/updates", { publish: true, projectId: due.id, currentFocus: "Quick update from My Day", stage: "DEVELOPMENT", visibility: "PROJECT" }).expect(201);
+      expect(ids((await inbox("sam")).items, "update_due")).not.toContain(due.id);
+    });
+  });
+
   describe("update requests", () => {
     let requester: CopilotPersona;
 

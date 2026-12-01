@@ -5,9 +5,9 @@ import { CalendarClock, FileText, GitBranch, Inbox, ListChecks, MessageSquarePlu
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge, SeverityBadge } from "@/components/ui/badges";
-import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
+import { ItemActions } from "./item-actions";
 import type { MyDayBrief, MyDayChange, WaitingItem, WaitingOnMe } from "@/lib/types";
 import { cn, dateTime, day, plural, relative } from "@/lib/utils";
 
@@ -67,15 +67,11 @@ export function WaitingSection({ data, onShareUpdate }: { data: WaitingOnMe; onS
                   <>
                     {i.blocker && <SeverityBadge severity={i.blocker.severity} />}
                     {i.dependency && <Badge tone={i.dependency.state === "BLOCKED" ? "blocked" : "waiting"}>{label(i.dependency.state)}</Badge>}
-                    {i.actions.includes("share_update") && (
-                      <Button size="xs" variant="soft" onClick={() => onShareUpdate(i.type === "update_due" ? i.id : undefined)} aria-label={`Share an update${i.type === "update_due" ? ` on ${i.title}` : ""}`}>
-                        Share update
-                      </Button>
-                    )}
                   </>
                 }
               >
                 {i.request?.note && <p className="mt-1 line-clamp-2 rounded-[8px] bg-subtle/70 px-2 py-1 text-[12px] text-ink-soft">“{i.request.note}”</p>}
+                <ItemActions item={i} onMoreDetail={onShareUpdate} />
               </Row>
             ))}
           </ul>

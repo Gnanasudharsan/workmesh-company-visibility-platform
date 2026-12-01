@@ -52,11 +52,14 @@ describe("Waiting on me", () => {
     // The blocker has no server-listed actions, so nothing is rendered for it.
     const blocker = within(list).getAllByRole("listitem")[1]!;
     expect(within(blocker).queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /Share an update/ })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /Quick update/ })).toHaveLength(2);
 
-    await userEvent.click(screen.getByRole("button", { name: "Share an update on Checkout Launch" }));
+    // "More detail" hands over to the full composer, on the item's project.
+    await userEvent.click(screen.getByRole("button", { name: "Quick update on Checkout Launch" }));
+    await userEvent.click(screen.getByRole("button", { name: "More detail" }));
     expect(share).toHaveBeenCalledWith(P1.id);
-    await userEvent.click(screen.getByRole("button", { name: "Share an update" }));
+    await userEvent.click(screen.getByRole("button", { name: "Quick update" }));
+    await userEvent.click(screen.getByRole("button", { name: "More detail" }));
     expect(share).toHaveBeenLastCalledWith(undefined);
   });
 
