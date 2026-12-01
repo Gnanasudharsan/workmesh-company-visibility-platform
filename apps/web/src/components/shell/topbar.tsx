@@ -17,7 +17,7 @@ import { SidebarContent } from "./sidebar";
 import { CreateDialogs, type CreateKind } from "../work/create-dialogs";
 
 const NAMES: Record<string, string> = {
-  home: "Home", "my-work": "My Work", "team-pulse": "Team Pulse", lead: "Projects I lead", leadership: "Leadership", map: "Company Map", roadmap: "Roadmaps",
+  "my-day": "My Day", home: "Home", "my-work": "My Work", "team-pulse": "Team Pulse", lead: "Projects I lead", leadership: "Leadership", map: "Company Map", roadmap: "Roadmaps",
   projects: "Projects", dependencies: "Dependencies", directory: "Directory", people: "People", teams: "Teams", departments: "Departments", meetings: "Meetings",
   blockers: "Blockers", notifications: "Notifications", settings: "Settings", admin: "Administration", members: "Members", invitations: "Invitations", structure: "Teams & departments",
   reporting: "Reporting lines", permissions: "Permission inspector", audit: "Audit log", updates: "Updates", goals: "Goals", initiatives: "Initiatives", milestones: "Milestones",

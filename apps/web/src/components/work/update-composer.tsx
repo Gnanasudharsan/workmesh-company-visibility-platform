@@ -5,8 +5,9 @@ import { ChevronDown, Lock, OctagonAlert, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { api, useAction } from "@/lib/hooks";
+import { api, useAction, useApi } from "@/lib/hooks";
 import { useUi } from "@/lib/store";
+import type { ProjectSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { Field, Input, Select, Textarea } from "../ui/form";
@@ -42,7 +43,7 @@ export function UpdateComposer() {
   const router = useRouter();
   const [detailed, setDetailed] = useState(false);
   const [withBlocker, setWithBlocker] = useState(false);
-  const { register, handleSubmit, watch, reset, formState } = useForm<FormValues>({
+  const { register, handleSubmit, watch, reset, setValue, formState } = useForm<FormValues>({
     defaultValues: { stage: "DEVELOPMENT", visibility: "MANAGER", blockerSeverity: "MEDIUM", confidence: "" },
   });
   useEffect(() => {
@@ -52,6 +53,12 @@ export function UpdateComposer() {
       setWithBlocker(false);
     }
   }, [composer.open, composer.projectId, composer.milestoneId, reset]);
+  // The project options load asynchronously (same cached query as the picker), so a preset project
+  // is applied again once they exist; otherwise the first open loses it.
+  const { data: projectOptions } = useApi<ProjectSummary[]>("/projects");
+  useEffect(() => {
+    if (composer.open && composer.projectId && projectOptions) setValue("projectId", composer.projectId);
+  }, [composer.open, composer.projectId, projectOptions, setValue]);
 
   const projectId = watch("projectId");
   const visibility = watch("visibility");

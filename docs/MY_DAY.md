@@ -1,7 +1,7 @@
 # My Day — personal daily brief and "Waiting on me"
 
-> Status: **Phases 1–2 done** (deadline guard, goals-at-risk evidence tool). The rest is design; each phase updates this file and
-> [PROGRESS.md](../PROGRESS.md) as it lands.
+> Status: **Phases 1–4 done** (deadline guard, goals-at-risk evidence tool, `GET /api/me/waiting-on-me`, the My Day
+> page). The rest is design; each phase updates this file and [PROGRESS.md](../PROGRESS.md) as it lands.
 
 My Day is a personal landing page for the signed-in person, about their own work. It has four sections:
 **Waiting on me**, **What changed on my work since my last visit**, **What's blocking my work**, and **Coming up**.
@@ -66,6 +66,23 @@ confirmed in Phase 3 and is what `GET /api/me/waiting-on-me` does.
 - **Writing:** a separate `POST /api/me/my-day/visit` (CSRF-protected) updates it, so `GET` stays safe.
 - **Who can see it:** it is readable only by the member it belongs to. It isn't shown to anyone else, isn't exported,
   and isn't used for any analytics. It plays the same role as the existing `sessions.lastSeenAt`.
+
+### Page and routing (Phase 4)
+
+- **Endpoints:** `GET /api/me/my-day` returns all four sections in one call, with Waiting on me exactly as
+  `GET /api/me/waiting-on-me` returns it. `POST /api/me/my-day/visit` (CSRF, empty body) moves the marker. The page
+  posts it once after the brief loads, so the brief on screen keeps its own "since" until it's reloaded.
+- **Window:** the first visit covers the last 24 hours, and a marker older than 14 days is clamped to 14 days.
+- **What changed** lists others' published updates, blocker events from the blocker's own history, decisions, and
+  status, date, owner and title changes from the project activity feed. The member's own actions are left out.
+  Blocker events are read only for blockers the member can already open on their projects.
+- **Coming up** shows meetings the member organizes or attends in the next 7 days, plus milestones they own and
+  their action items dated within the next 14 days. Dates are shown as stated, never as forecasts.
+- **Landing:** sign-in and `/` go to `/my-day`. An explicit `?next=` still wins, and the workspace switcher still
+  opens each workspace's own home. The sidebar lists My Day first.
+- **Fix found on the way:** the update composer lost a preset project on its first open, because the project options
+  load after the form resets. It now re-applies the preset once they arrive. This affects every "share an update on
+  this project" button, not only My Day.
 
 ### Optional "Summarize my day" (Phase 4, only when `COPILOT_ENABLED=true`)
 

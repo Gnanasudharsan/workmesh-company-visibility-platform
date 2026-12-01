@@ -3,7 +3,7 @@
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import type { Workspace } from "@workmesh/core";
 import {
-  Activity, Bell, BookUser, CalendarClock, ChevronsLeft, ChevronsRight, Compass, Crown, FolderKanban, Gavel, GitBranch, Home, ListChecks, Map, OctagonAlert, Search, Settings, Shield, ShieldCheck, Sparkles, Target, Users,
+  Activity, Bell, BookUser, CalendarClock, ChevronsLeft, ChevronsRight, Compass, Crown, FolderKanban, Gavel, GitBranch, Home, ListChecks, Map, OctagonAlert, Search, Settings, Shield, ShieldCheck, Sparkles, Sun, Target, Users,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
@@ -43,6 +43,7 @@ export function useNav() {
     {
       title: "Overview",
       items: [
+        { href: "/my-day", label: "My Day", icon: i(Sun) },
         { href: "/home", label: "Home", icon: i(Home) },
         { href: "/my-work", label: "My Work", icon: i(ListChecks) },
         { href: "/team-pulse", label: "Team Pulse", icon: i(Activity), requires: "manager" },

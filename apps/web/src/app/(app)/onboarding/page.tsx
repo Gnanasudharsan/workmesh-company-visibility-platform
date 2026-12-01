@@ -30,7 +30,7 @@ interface Onboarding {
 function EmployeeWelcome() {
   const router = useRouter();
   const { data, error, isLoading, refetch } = useApi<Onboarding>("/onboarding");
-  const done = useAction(() => api.post("/onboarding/complete"), { invalidate: ["/auth/me"], onSuccess: () => router.push("/home") });
+  const done = useAction(() => api.post("/onboarding/complete"), { invalidate: ["/auth/me"], onSuccess: () => router.push("/my-day") });
   if (error) return <ErrorState error={error} onRetry={refetch} />;
   if (isLoading || !data) return <LoadingCards />;
   return (

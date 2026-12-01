@@ -32,7 +32,7 @@ function LoginForm() {
   const after = async () => {
     await invalidate();
     const next = params.get("next");
-    router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/home");
+    router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/my-day");
   };
 
   const submit = handleSubmit(async (v) => {

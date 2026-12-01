@@ -31,7 +31,7 @@ export function WorkspaceSwitcher({ onNavigate }: { onNavigate?: () => void }) {
     try {
       await api.post("/auth/switch-organization", { organizationId: id });
       await invalidate();
-      router.push("/home");
+      router.push("/my-day");
       onNavigate?.();
     } catch (e) {
       toast.error((e as Error).message);

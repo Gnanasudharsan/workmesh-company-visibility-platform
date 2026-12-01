@@ -83,6 +83,7 @@ export class MeetingsService {
         status: m.status,
         visibility: m.visibility,
         organizer: this.people.liteOf(people.get(m.organizerId)),
+        isMine: m.organizerId === ctx.membershipId || m.participants.some((p) => p.membershipId === ctx.membershipId),
         participantCount: m.participants.length,
         participants: m.participants.slice(0, 6).map((p) => this.people.liteOf(people.get(p.membershipId))).filter(Boolean),
         openActionItems: m.actionItems.filter((a) => a.status === "OPEN").length,

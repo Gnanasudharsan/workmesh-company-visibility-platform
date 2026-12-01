@@ -20,7 +20,7 @@ export async function login(page: Page, email: string, password = process.env.E2
   await page.getByLabel("Work email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: /^Sign in/ }).click();
-  await page.waitForURL(/\/(home|onboarding)/);
+  await page.waitForURL(/\/(my-day|onboarding)/);
 }
 
 /** Reads JSON from the API using the browser's session cookie. */

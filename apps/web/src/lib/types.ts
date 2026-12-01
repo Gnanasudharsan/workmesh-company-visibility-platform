@@ -235,3 +235,71 @@ export interface CopilotAnswer {
   latencyMs: number;
   model: string;
 }
+
+/* ----------------------------------- My Day ----------------------------------- */
+
+export interface ProjectRef {
+  id: string;
+  name: string;
+  key: string;
+}
+
+export type WaitingType = "blocker" | "dependency" | "update_due" | "update_request";
+export type WaitingAction = "resolve_blocker" | "assign_blocker" | "update_dependency" | "share_update";
+
+/** One "Waiting on me" item. Actions are computed by the server's policy engine. */
+export interface WaitingItem {
+  type: WaitingType;
+  id: string;
+  title: string;
+  why: string;
+  since: string | null;
+  href: string;
+  project: ProjectRef | null;
+  actions: WaitingAction[];
+  blocker?: { severity: string; state: string; version: number; reporter: { id: string; name: string } | null };
+  dependency?: { state: string; isCritical: boolean; needBy: string | null; upstream: ProjectRef | null; downstream: ProjectRef | null };
+  request?: { note: string | null };
+}
+
+export interface WaitingOnMe {
+  items: WaitingItem[];
+  counts: Record<WaitingType | "total", number>;
+  staleAfterDays: number;
+  generatedAt: string;
+}
+
+export interface MyDayChange {
+  kind: "update" | "blocker_opened" | "blocker_resolved" | "blocker_changed" | "decision" | "field_change";
+  type: string;
+  id: string;
+  title: string;
+  detail: string | null;
+  at: string;
+  href: string;
+  project: ProjectRef | null;
+  actor: { id: string; name: string } | null;
+}
+
+export interface MyDayBrief {
+  generatedAt: string;
+  since: string;
+  firstVisit: boolean;
+  waiting: WaitingOnMe;
+  changes: { items: MyDayChange[]; total: number };
+  blocking: {
+    blockers: Array<{ type: "blocker"; id: string; title: string; severity: string; state: string; since: string; owner: { id: string; name: string } | null; project: ProjectRef; href: string }>;
+    dependencies: {
+      confirmed: Array<{
+        project: ProjectRef;
+        reasons: string[];
+        dependencies: Array<{ type: "dependency"; id: string; title: string; state: string; isCritical: boolean; needBy: string | null; slackDays: number | null; upstream: ProjectRef | null; href: string }>;
+      }>;
+      potential: Array<{ project: ProjectRef; distance: number; viaCritical: boolean; sources: ProjectRef[] }>;
+    };
+  };
+  comingUp: {
+    meetings: Array<{ type: "meeting"; id: string; title: string; scheduledAt: string; durationMinutes: number; organizer: { id: string; name: string } | null; href: string; briefHref: string }>;
+    dated: Array<{ type: "milestone" | "action_item"; id: string; title: string; date: string; project: ProjectRef | null; href: string }>;
+  };
+}
