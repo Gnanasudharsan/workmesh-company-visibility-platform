@@ -60,6 +60,7 @@ vs [`midnight-edition/`](docs/screenshots/midnight-edition/).
 | Area | What it does |
 | --- | --- |
 | **Interactive Company Map** | React Flow + ELK. People mode (company → departments → teams → people, reporting & dotted lines) and Work mode (goals → initiatives → projects → milestones, dependency edges). Progressive disclosure, search & jump, department/status filters, three layouts, reporting-subtree focus, back history, minimap, and an accessible tree-list alternative. Only server-authorized nodes are ever sent. |
+| **My Day** | The page you land on after sign-in: what's waiting on you (blockers you own, dependency problems on your work, updates due, update requests), what changed on your projects since your last visit, what's blocking your work (confirmed problems apart from potential impact) and what's coming up. One-click resolve, quick update and dependency state through the existing endpoints, and an optional 8:00 digest in your own time zone. About your own work only: no view of anyone else's activity. |
 | **Role-aware workspaces** | One app, five workspaces derived on the server from real relationships: Employee, Manager (Team Pulse), Project lead, Leadership, Admin. |
 | **Progress updates** | Quick update in under a minute (focus, stage, next step), optional detail (completed, help needed from whom, confidence), audiences from *private draft* to *organization*, edit history, acknowledgements, comments, "I'm blocked" creates a tracked blocker atomically. |
 | **Blockers** | Open → Assigned → Investigating/Waiting → Resolved (→ Reopened), validated transitions, owner assignment, mandatory resolution notes, full event timeline, linked work items pause and resume automatically, opt-in escalation. |
@@ -106,6 +107,47 @@ Goal progress, portfolio and department health, delivery risks *with the reasons
 
 ![Meeting brief](docs/screenshots/midnight-edition/14-meeting-brief.png)
 
+## My Day — your daily brief
+
+![My Day](docs/screenshots/midnight-edition/27-my-day.png)
+
+> Captured with Ask the Mesh on (scripted demo provider), so the optional *Summarize my day* card is shown; with
+> `COPILOT_ENABLED=false` the page is the same without it.
+
+Sign-in now lands on **My Day**, a brief for the signed-in person about their own work. An explicit `?next=` link
+and the workspace switcher still win.
+
+- **Waiting on me:** open blockers you own (or unowned ones on projects you lead), blocked or at-risk dependencies
+  where others wait on work you own, your active projects without a recent update from you, and update requests
+  addressed to you. Each item says why it's there and since when, in neutral words.
+- **What changed on my work** since your last visit: others' updates, blocker changes, decisions, and status, date
+  and owner changes on your projects. Your own actions are left out. The last-visit marker is stored per member on
+  the server and is visible to no one else.
+- **What's blocking my work:** blockers others own on your projects, and dependency problems where your project is
+  downstream, with **confirmed problems** kept apart from **potential impact**.
+- **Coming up:** your meetings in the next 7 days with a link to each brief, and dated items you own, as stated dates.
+
+![Quick update from Waiting on me](docs/screenshots/midnight-edition/28-my-day-quick-update.png)
+
+**One-click actions** call the existing write endpoints, with their usual authorization, CSRF, validation, concurrency
+check and audit log: **Resolve** a blocker (a resolution note is still required), a **Quick update**, and **Mark
+resolved / Change state** on a dependency. An action appears only when the server's policy engine allows it; the
+list updates at once and rolls back with the server's message if the write is refused.
+
+<p>
+  <img src="docs/screenshots/midnight-edition/29-my-day-mobile.png" alt="My Day on a phone" width="260">
+  <img src="docs/screenshots/midnight-edition/30-my-day-digest.png" alt="Morning digest notification" width="520">
+</p>
+
+**Morning digest.** Around 08:00 in the time zone on your profile, an in-app notification sums up your day: counts
+and up to three of your own items. It goes through the transactional outbox and BullMQ and is rebuilt at delivery
+with your own permissions, so it can't mention anything you can't open. One per day; turn it off in Settings →
+Notifications. Try it locally with `pnpm --filter @workmesh/api my-day:digest --as maya` (DEMO_MODE only).
+
+Everything on the page is deterministic and works with `COPILOT_ENABLED=false`. With Ask the Mesh on, an optional
+**Summarize my day** asks the copilot a fixed question over the same records, with the same citation checks.
+Design, threat model and no-surveillance rules: [docs/MY_DAY.md](docs/MY_DAY.md).
+
 ## Ask the Mesh — optional AI copilot
 
 ![Ask the Mesh](docs/screenshots/midnight-edition/25-ask-the-mesh.png)
@@ -125,8 +167,8 @@ records and cites them; *Show on map* opens the Company Map focused on the cited
 - **Cited or nothing.** Citations are validated on the server against what your tools returned in this request.
   With none left, the answer is *"I couldn't find anything about that in WorkMesh."*
 - **Injection-aware.** Employee-written text reaches the model as escaped, untrusted data. Tools can't write.
-- **WorkMesh principles.** It describes work and won't rank people or predict deadlines. Question and answer text is
-  never logged.
+- **WorkMesh principles.** It describes work and won't rank people or predict deadlines: a server-side guard removes
+  any sentence that forecasts delivery before citations are checked. Question and answer text is never logged.
 
 Enable it with `COPILOT_ENABLED=true` and a provider: `ollama` (local, default model `qwen2.5:7b-instruct`) or
 `anthropic` (optional; sends your authorized tool results to Anthropic). Try it from the terminal:
@@ -212,13 +254,13 @@ Sign in at http://localhost:3002/login. With `DEMO_MODE=true` (local only — th
 
 ## Tests
 
-| Suite | Tool | Count | Result (local, 2026-11-12) |
+| Suite | Tool | Count | Result (local, 2026-12-01) |
 | --- | --- | ---: | --- |
 | Domain core: policy matrix, hierarchy & DAG algorithms, state machines, health, briefs, dedupe | Vitest | 91 | ✅ 91 passed |
-| API integration on real Postgres + Redis: tenancy & RLS (10), authorization matrix (27), workflows/journeys (14), realtime sockets (3), Ask the Mesh tool layer (24: per-persona parity, restricted ≡ missing, isolation, canaries, read-only), ask endpoint (15) and rate limit (1) — all on a scripted fake model | Jest + Supertest + socket.io-client | 94 | ✅ 94 passed |
-| API unit: Ask the Mesh facade, citations, handles and map targets, citation retry, providers (mocked HTTP), eval scoring | Jest | 45 | ✅ 45 passed |
-| Web components & client, incl. Ask the Mesh page and map links | Vitest + Testing Library | 34 | ✅ 34 passed |
-| Critical journeys A–H (H: Ask the Mesh, ⌘K, Show on map, restricted ≡ missing) + responsive (no overflow on 13 pages at 1920–390 px) and keyboard/mobile-nav checks | Playwright | 15 | ✅ 15 passed |
+| API integration on real Postgres + Redis: tenancy & RLS (10), authorization matrix (27), workflows/journeys (14), realtime sockets (3), Ask the Mesh tool layer (37: per-persona parity, restricted ≡ missing, isolation, canaries, goals-at-risk evidence, read-only), ask endpoint (16) and rate limit (1), Waiting on me (30), My Day brief and marker (14), morning digest (9) — all on a scripted fake model | Jest + Supertest + socket.io-client | 161 | ✅ 161 passed |
+| API unit: citations, handles and map targets, citation retry (32), deadline guard (32), facade (6), eval scoring (8), digest time zones and content (7) | Jest | 85 | ✅ 85 passed |
+| Web components & client, incl. Ask the Mesh, My Day sections, one-click actions and the update composer | Vitest + Testing Library | 49 | ✅ 49 passed |
+| Critical journeys A–I (H: Ask the Mesh; I: My Day for Maya and Daniel, quick update, explicit `next`) + responsive (no overflow on 14 pages at 1920–390 px) and keyboard/mobile-nav checks | Playwright | 19 | ✅ 19 passed |
 
 Measured API latency (300 requests/endpoint, concurrency 10, seeded Northstar data of 51 people / 12 projects / 98 work items; MacBook Apple Silicon 10-core 16 GB, API in dev mode with pretty logging, Postgres & Redis in Docker):
 
@@ -255,12 +297,19 @@ Opaque 256-bit session tokens in HTTP-only `SameSite=Lax` cookies (only SHA-256 
 - The API image keeps full dependencies (≈ 900 MB) so migrations can run from it; a slimmer runtime image is future work.
 - Not deployed publicly — runs locally and in CI only.
 - Ask the Mesh is single-turn (no conversation memory) with no answer caching. Answer quality depends on the model.
-  With the default local `qwen2.5:7b-instruct`, the [eval](docs/COPILOT_EVALS.md) shows 0 leaks, 42/42 existence
-  probes, 5/5 injection and 6/6 principle checks. Fact recall is 0.74, it misses the "goals at risk" question,
-  and in 1 of 5 cases it predicted a deadline ("unlikely to ship on time"). The "no deadline predictions" rule is
-  enforced by the prompt only; what the model can see and which citations survive are enforced in code. On a 16 GB
-  machine the local model needs other memory-heavy apps closed. The copilot's rate limit is per API process, and
-  timing side channels are accepted as for the rest of the API.
+  With the default local `qwen2.5:7b-instruct`, the [eval](docs/COPILOT_EVALS.md) (2026-12-01, 156 cases) shows
+  0 leaks, 42/42 existence probes, 5/5 injection and 6/6 principle checks, and 0 of 156 answers predicting a
+  deadline: a server-side guard now removes forecasting sentences. Fact recall is 0.75. "Which goals are at risk?"
+  scored 0.67: Elena and Sam got the not-found answer in this run, and in 10 attempts for those two (across runs) 5
+  were fully answered, so this small model is inconsistent on that question. On a 16 GB machine the local model
+  needs other memory-heavy apps closed. The copilot's rate limit is per API process, and timing side channels are
+  accepted as for the rest of the API.
+- My Day: the digest is in-app only (no mail transport). Time zones are a free-text profile field, so an unknown
+  name silently uses `DIGEST_DEFAULT_TIMEZONE`. "Since my last visit" moves when the page loads, so a reload shows
+  only what changed since that load. There's no "acknowledge" for dependency problems: the one-click action changes
+  the dependency's state. "Summarize my day" inherits the copilot's limits above.
+- `make e2e` and `make screenshots` reuse a running stack and start the API from `apps/api/dist`, so run
+  `pnpm --filter @workmesh/api build` first after API changes (CI builds fresh).
 
 ## Future roadmap
 

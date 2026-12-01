@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { resolve } from "node:path";
-import { apiGet, login, USERS } from "./helpers";
+import { API, apiGet, login, USERS } from "./helpers";
 
 /**
  * Real screenshots of the running app with the SYNTHETIC Northstar Labs demo data.
@@ -25,6 +25,7 @@ test("login", async ({ page }) => {
 
 test("employee workspace", async ({ page }) => {
   await login(page, USERS.maya);
+  await page.goto("/home"); // sign-in lands on My Day
   await expect(page.getByText("Current assignments")).toBeVisible();
   await shot(page, "02-employee-dashboard");
   await page.getByRole("button", { name: "Share an update" }).click();
@@ -147,6 +148,7 @@ test("mobile dashboard", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   await login(page, USERS.maya);
+  await page.goto("/home");
   await expect(page.getByText("Current assignments")).toBeVisible();
   await shot(page, "17-mobile-dashboard");
   await context.close();
@@ -166,4 +168,39 @@ test("ask the mesh", async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, 0)); // the Ask page's scroll position carries over
   await page.waitForTimeout(800); // camera glide
   await shot(page, "26-ask-the-mesh-on-map");
+});
+
+// My Day: the personal brief that sign-in lands on, its one-click actions and the morning digest.
+test("my day", async ({ page }) => {
+  await login(page, USERS.daniel);
+  await expect(page.getByRole("heading", { name: "What's blocking my work" })).toBeVisible();
+  await shot(page, "27-my-day", { fullPage: true });
+  const waiting = page.getByRole("list", { name: "Waiting on me" });
+  await waiting.getByRole("button", { name: /^Quick update on / }).first().click();
+  await waiting.getByLabel(/What are you focused on\?/).fill("Chasing the processor for sandbox credentials");
+  await shot(page, "28-my-day-quick-update");
+});
+
+test("my day mobile", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await login(page, USERS.maya);
+  await expect(page.getByRole("heading", { name: "Waiting on me" })).toBeVisible();
+  await shot(page, "29-my-day-mobile");
+  await context.close();
+});
+
+// The digest is queued through the DEMO_MODE-only trigger (the same outbox path as the 08:00 schedule).
+test("my day digest", async ({ page }) => {
+  await login(page, USERS.daniel);
+  const queued = await page.evaluate(async (api) => {
+    const csrf = decodeURIComponent(document.cookie.split("; ").find((c) => c.startsWith("wm_csrf="))?.split("=")[1] ?? "");
+    const res = await fetch(`${api}/api/me/my-day/dev/digest`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: "{}" });
+    return res.status;
+  }, API);
+  expect(queued).toBe(200);
+  await expect.poll(async () => (await apiGet<{ items: Array<{ type: string }> }>(page, "/notifications")).body.items.some((n) => n.type === "MY_DAY_DIGEST"), { timeout: 20_000 }).toBe(true);
+  await page.goto("/notifications");
+  await expect(page.getByText(/My Day: .* waiting on you/).first()).toBeVisible();
+  await shot(page, "30-my-day-digest");
 });

@@ -154,6 +154,7 @@ export function render(brief: Brief, isToday: (at: string) => boolean): { title:
     today ? `${plural(today, "meeting")} today` : null,
   ].filter(Boolean);
   const titles = brief.waiting.items.slice(0, 3).map((i) => i.title);
-  const body = [titles.length ? titles.join(" · ") : null, facts.length ? facts.join(", ") : null].filter(Boolean).join("\n");
+  // One line: notification bodies are shown inline, so a line break would run the parts together.
+  const body = [titles.length ? titles.join(" · ") : null, facts.length ? facts.join(", ") : null].filter(Boolean).join(" — ");
   return { title, body: body || null };
 }

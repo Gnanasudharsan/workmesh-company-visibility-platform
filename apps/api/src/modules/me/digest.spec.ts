@@ -53,7 +53,7 @@ describe("digest content", () => {
   it("gives counts and up to three of the member's own titles", () => {
     expect(render(brief({ waiting: 4, changes: 1, blockers: 2, meetingToday: true }), today)).toEqual({
       title: "My Day: 4 items waiting on you",
-      body: "Item 1 · Item 2 · Item 3\n1 change on your projects, 2 problems blocking your work, 1 meeting today",
+      body: "Item 1 · Item 2 · Item 3 — 1 change on your projects, 2 problems blocking your work, 1 meeting today",
     });
     expect(render(brief({ changes: 3 }), today)).toEqual({ title: "My Day: nothing waiting on you", body: "3 changes on your projects" });
   });

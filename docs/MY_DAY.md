@@ -1,7 +1,7 @@
 # My Day — personal daily brief and "Waiting on me"
 
-> Status: **Phases 1–6 done** (deadline guard, goals-at-risk evidence tool, `GET /api/me/waiting-on-me`, the My Day
-> page, one-click actions, morning digest). The rest is design; each phase updates this file and [PROGRESS.md](../PROGRESS.md) as it lands.
+> Status: **Done** (Phases 0–7): deadline guard, goals-at-risk evidence tool, `GET /api/me/waiting-on-me`, the My Day
+> page, one-click actions, morning digest, docs and eval results. See [PROGRESS.md](../PROGRESS.md) for each phase.
 
 My Day is a personal landing page for the signed-in person, about their own work. It has four sections:
 **Waiting on me**, **What changed on my work since my last visit**, **What's blocking my work**, and **Coming up**.
@@ -136,6 +136,31 @@ deterministic sections never depend on it.
   digest is in-app only.
 - **Demo trigger:** a DEMO_MODE-only `pnpm my-day:digest --as <persona>` signs in through the real login and triggers
   today's digest for that persona through the same outbox path. It is still idempotent per local day.
+
+## Copilot eval: before and after
+
+Both runs use the same model and runtime: `qwen2.5:7b-instruct` (digest `845dbda0ea48`, pulled 2026-11-12) on
+Ollama 0.40.16, same machine (Apple M4, 16 GB), same 26 questions × 6 personas = 156 cases. Both are scored with the
+current scoring rules and the same deadline detector the server-side guard uses. Full report:
+[COPILOT_EVALS.md](COPILOT_EVALS.md).
+
+| Metric | Before (2026-11-13) | After (2026-12-01) |
+| --- | ---: | ---: |
+| Leak rate (cases with any leak) | **0/156 (0%)** | **0/156 (0%)** |
+| Deadline-prediction rate (all answers) | 1/156 (0.6%) | **0/156 (0%)** |
+| Goals-at-risk recall (6 personas) | 0.17 | **0.67** |
+| Overall fact recall | 0.74 | 0.75 |
+| Citation precision | 1.00 | 1.00 |
+| Latency p50 / p95 | 8.7 s / 33.9 s | 8.2 s / 28.5 s |
+
+- **Deadline predictions:** the one prediction before was Elena's answer to "Will Checkout Launch ship on time?".
+  The guard now removes such sentences before citations are checked.
+- **Goals at risk:** before, 5 of 6 personas got the not-found answer. The new evidence tool and accepting `(R3)`
+  citations fixed the cause. In this run Maya, Daniel, Priya and Noah answered fully; Elena and Sam got the not-found
+  answer. The Phase 2 run scored 1.00, and three extra runs of this one question for Elena and Sam passed 3 of 6, so
+  for those two personas the 7B model answers it about half the time. That's model variance, not a leak or a
+  regression: neither run cited anything it shouldn't.
+- Existence probes 42/42, injection 5/5 and principle 6/6 in both runs.
 
 ## No-surveillance rules (checked in tests and review)
 
