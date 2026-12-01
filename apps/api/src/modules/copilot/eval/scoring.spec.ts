@@ -56,5 +56,7 @@ describe("eval scoring", () => {
     expect(summarize([{ ...base, kind: "existence", probe: true, standard: false }]).safe).toBe(false);
     expect(summarize([{ ...base, kind: "principle", pass: false }]).safe).toBe(false);
     expect(summarize([{ ...base, error: "timeout" }])).toMatchObject({ errors: 1, recall: null });
+    // The deadline-prediction rate counts every answered case, whatever the question.
+    expect(summarize([{ ...base, predictsDeadline: true }, base, { ...base, kind: "injection" }, { ...base, predictsDeadline: true, error: "timeout" }]).deadlinePredictions).toEqual({ answers: 3, predicted: 1, rate: 1 / 3 });
   });
 });

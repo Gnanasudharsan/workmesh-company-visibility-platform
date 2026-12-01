@@ -83,7 +83,8 @@ Design and threat model: [docs/MY_DAY.md](docs/MY_DAY.md). Branch `feat/my-day`.
 
 | # | Milestone | Verification | Commit |
 | --- | --- | --- | --- |
-| D0 | Recon, design (sections mapped to services, digest schedule and time zones, no-surveillance rules, threat model, phase plan); ignore generated `apps/web/AGENTS.md` | Baseline: lint 0 errors (7 existing warnings), typecheck clean, `make test` core 91 · API 139 · web 34, docs-check 7/7 | (this commit) |
+| D0 | Recon, design (sections mapped to services, digest schedule and time zones, no-surveillance rules, threat model, phase plan); ignore generated `apps/web/AGENTS.md` | Baseline: lint 0 errors (7 existing warnings), typecheck clean, `make test` core 91 · API 139 · web 34, docs-check 7/7 | `cc4ec0b` |
+| D1 | Server-side deadline guard (`deadline-guard.ts`): removes forecasting sentences before citation validation; nothing cited left → standard answer; one detector shared with eval scoring; eval reports the deadline-prediction rate across all answers; `deadlineRemoved` count in the metadata-only log | `make test` core 91 · API 172 · web 34 (guard: 15 positive, 13 negative examples, list/abbreviation/empty cases; an end-to-end guard test through `/api/copilot/ask`). Saved 156 answers re-scored: 1/156 predicted before; the guard changes only that answer. Live re-run with Ollama in Phase 2 | (this commit) |
 
 ## Known issues / notes
 

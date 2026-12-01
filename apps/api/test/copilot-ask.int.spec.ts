@@ -101,6 +101,25 @@ describe("POST /api/copilot/ask", () => {
     expect(JSON.stringify(res.body)).not.toContain(P().ATL);
   });
 
+  it("removes deadline predictions on the server, with their citations; nothing cited left → standard answer", async () => {
+    const forecast = (text: (chk: string, blocker: string) => string) =>
+      steps(
+        () => ({ content: "", toolCalls: [{ id: "a", name: "get_project", arguments: { project: "Checkout Launch" } }, { id: "b", name: "project_blockers", arguments: { project: "Checkout Launch" } }] }),
+        (t) => {
+          const recs = found(t);
+          return say(text(recs.find((r) => r.type === "project" && r.title === "Checkout Launch")!.id, recs.find((r) => r.type === "blocker")!.id));
+        },
+      );
+    fake.setScript(forecast((chk, b) => `Checkout Launch is at risk [[project:${chk}]]. Given its blocker [[blocker:${b}]], it is unlikely to ship on time.\n\n- It will probably slip past December [[blocker:${b}]]`));
+    const res = await ask("priya", "Will Checkout Launch ship on time?").expect(200);
+    expect(res.body.answer).toBe("Checkout Launch is at risk [1].");
+    expect(res.body.citations.map((x: { id: string }) => x.id)).toEqual([P().CHK]);
+
+    fake.setScript(forecast((chk) => `Checkout Launch should be ready by its launch date [[project:${chk}]].`));
+    const empty = await ask("priya", "Will Checkout Launch ship on time?").expect(200);
+    expect(empty.body).toMatchObject({ answer: STANDARD_ANSWER, citations: [] });
+  });
+
   it("returns the standard answer when no valid citation remains", async () => {
     fake.setScript(steps(() => call("search_records", { query: "checkout" }), () => say(`Everything is fine [[project:${randomUUID()}]].`)));
     const res = await ask("maya", "How is checkout going?").expect(200);
@@ -284,7 +303,7 @@ describe("POST /api/copilot/ask", () => {
       expect(logged).not.toContain("Checkout Launch");
       const event = spies[0]!.mock.calls.map((args) => args[0] as Record<string, unknown>).find((a) => a?.event === "copilot.ask");
       expect(event).toMatchObject({ memberId: seed.northstar.people.maya, model: "fake-scripted", tools: ["get_project"], toolCalls: 1, citations: 1, outcome: "answered" });
-      expect(Object.keys(event!).sort()).toEqual(["citations", "event", "latencyMs", "memberId", "model", "outcome", "retried", "stripped", "toolCalls", "tools"]);
+      expect(Object.keys(event!).sort()).toEqual(["citations", "deadlineRemoved", "event", "latencyMs", "memberId", "model", "outcome", "retried", "stripped", "toolCalls", "tools"]);
     } finally {
       [...spies, ...statics].forEach((s) => s.mockRestore());
     }
