@@ -79,6 +79,7 @@ export class DependenciesService {
             needBy: d.needBy,
             owner: this.people.liteOf(people.get(d.ownerId ?? "")),
             resolvedAt: d.resolvedAt,
+            updatedAt: d.updatedAt,
             // Evidence, not a prediction: days between upstream target and downstream need-by date.
             slackDays: d.needBy && upstreamTarget ? Math.round((d.needBy.getTime() - new Date(upstreamTarget).getTime()) / DAY) : null,
             canEdit: this.canEdit(ctx, d.upstreamProjectId, d.downstreamProjectId),

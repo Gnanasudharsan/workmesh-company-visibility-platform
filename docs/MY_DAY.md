@@ -55,8 +55,8 @@ The UI only renders actions the server listed, and every action is re-checked on
 
 **Update requests** are not stored records today. A manager's request is an `update.requested` outbox event that
 becomes an `UPDATE_REQUESTED` notification for the report. Waiting on me can show those notifications (mine, already
-re-authorized at delivery), from the last 14 days and newer than my latest published update. Phase 3 confirms this
-choice before building it.
+re-authorized at delivery), from the last 14 days and newer than my latest published update. This choice was
+confirmed in Phase 3 and is what `GET /api/me/waiting-on-me` does.
 
 **Since my last visit** needs a server-side marker per member. It will be a new tenant table, `my_day_markers`
 (`organizationId`, `membershipId` unique, `lastVisitedAt`), with `FORCE ROW LEVEL SECURITY` and the standard
