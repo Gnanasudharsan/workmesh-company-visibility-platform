@@ -2,6 +2,7 @@ import { GatewayTimeoutException, Injectable, Logger, ServiceUnavailableExceptio
 import { z } from "zod";
 import { config } from "../../config";
 import { finalizeAnswer, type Citation } from "./citations";
+import { stripDeadlinePredictions } from "./deadline-guard";
 import { systemPrompt, userPrompt, wrapToolResult } from "./prompt";
 import { CopilotProviders, type ChatMessage, type ToolResult, type ToolSpec } from "./providers";
 import { CitationLedger, CopilotToolRunner, modelView, type CopilotAuth } from "./tool-runner";
@@ -24,7 +25,7 @@ export const TOOL_SPECS: ToolSpec[] = TOOLS.map((t) => {
 class Timeout extends Error {}
 
 /** Any citation token, valid or not: `[[R3]]`, `[R3]`, `[[ref:R3]]`, `[[project:<uuid>]]`. */
-const HAS_CITATION = /\[\[?\s*(?:ref\s*[:#]\s*)?R\d|\[\[?\s*[a-z_]+\s*[:#]\s*[0-9a-f]{8}-/i;
+const HAS_CITATION = /\[\[?\s*(?:ref\s*[:#]\s*)?R\d|\(\s*(?:ref\s*[:#]\s*)?R\d{1,4}\s*[,;)]|\[\[?\s*[a-z_]+\s*[:#]\s*[0-9a-f]{8}-/i;
 /** Drafts that already say nothing was found are never pushed to cite something. */
 const SAYS_NOT_FOUND = /\b(couldn'?t|could not|can'?t|cannot|unable to|didn'?t|did not)\s+find\b|\bno (information|records?|results?|data)\b|\bnot found\b/i;
 
@@ -110,9 +111,12 @@ export class CopilotAgent {
         const fix = await Promise.race([provider.chat({ system, messages, tools: TOOL_SPECS, signal: controller.signal }), deadline]);
         if (!fix.toolCalls.length) draft = fix.content;
       }
-      const { answer, citations, stripped } = finalizeAnswer(draft, ledger);
+      // Deadline forecasts are removed before citations are validated, so a removed sentence takes
+      // its citations with it and an answer with nothing cited left becomes the standard answer.
+      const guarded = stripDeadlinePredictions(draft);
+      const { answer, citations, stripped } = finalizeAnswer(guarded.text, ledger);
       const latencyMs = Date.now() - started;
-      log(citations.length ? "answered" : "not_found", { citations: citations.length, stripped, retried });
+      log(citations.length ? "answered" : "not_found", { citations: citations.length, stripped, retried, deadlineRemoved: guarded.removed });
       return { answer, citations, toolCalls, latencyMs, model: provider.model };
     } catch (err) {
       if (err instanceof Timeout || controller.signal.aborted) {

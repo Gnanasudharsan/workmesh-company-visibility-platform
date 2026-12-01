@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resetConfigCache, config } from "../../config";
 import { finalizeAnswer, mapTarget, STANDARD_ANSWER } from "./citations";
+import { needsCitationRetry } from "./agent";
 import { wrapToolResult, systemPrompt } from "./prompt";
 import { AnthropicProvider } from "./providers/anthropic";
 import { lastToolResults } from "./providers/fake";
@@ -87,6 +88,16 @@ describe("citation handles", () => {
     expect(citations.map((c) => c.id)).toEqual([P, B]);
     expect(stripped).toBe(1);
     expect(finalizeAnswer("Only [[R42]].", l).answer).toBe(STANDARD_ANSWER);
+  });
+
+  it("accepts handles in parentheses, which small models write instead of [[R3]]", () => {
+    const l = ledger();
+    const { answer, citations, stripped } = finalizeAnswer("- **Checkout Launch** (R1): at risk.\n- Tax limits (R3, R1). Invented (R99). Plain text (Region 3) and R1 stay.", l);
+    expect(answer).toBe("- **Checkout Launch** [1]: at risk.\n- Tax limits [2][1]. Invented. Plain text (Region 3) and R1 stay.");
+    expect(citations.map((c) => c.id)).toEqual([P, B]);
+    expect(stripped).toBe(1);
+    expect(needsCitationRetry("Checkout Launch (R1) is at risk.", 3)).toBe(false);
+    expect(needsCitationRetry("Checkout Launch is at risk.", 3)).toBe(true);
   });
 
   it("the model's view adds handles without touching the tool result", () => {

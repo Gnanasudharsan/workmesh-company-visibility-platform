@@ -23,4 +23,6 @@ process.env.RATE_LIMIT_PER_MINUTE = "100000";
 process.env.AUTH_RATE_LIMIT_PER_MINUTE = "100000";
 process.env.LOG_LEVEL = "silent";
 process.env.WORKER_INLINE = "true";
+// The digest scheduler would fire on the wall clock mid-suite; digest tests call the tick directly with a fixed clock.
+process.env.MY_DAY_DIGEST_ENABLED = "false";
 process.env.METRICS_TOKEN = "test-metrics-token";

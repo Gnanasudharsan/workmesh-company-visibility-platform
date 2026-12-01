@@ -1,14 +1,18 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { Worker } from "bullmq";
+import { Queue, Worker } from "bullmq";
 import { dedupeKey } from "@workmesh/core";
 import { Db } from "../../common/db.service";
 import { EVENTS_QUEUE, QueueService, redisConnection } from "../../common/queue.service";
 import { config } from "../../config";
+import { MyDayDigestService } from "../me/digest.service";
 import { DeliveryService } from "./delivery.service";
 
 const POLL_MS = 10_000;
 const MAINTENANCE_MS = 5 * 60_000;
 const MAX_ATTEMPTS = 8;
+export const MY_DAY_QUEUE = "wm-my-day";
+/** How often the digest tick looks for members whose local morning has started. */
+const DIGEST_TICK_MS = 15 * 60_000;
 
 /**
  * Background processing:
@@ -22,6 +26,8 @@ const MAX_ATTEMPTS = 8;
 export class WorkerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WorkerService.name);
   private worker?: Worker;
+  private digestQueue?: Queue;
+  private digestWorker?: Worker;
   private workerConnection?: ReturnType<typeof redisConnection>;
   private timers: NodeJS.Timeout[] = [];
   enabled = false;
@@ -30,6 +36,7 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
     private readonly db: Db,
     private readonly queue: QueueService,
     private readonly delivery: DeliveryService,
+    private readonly digest: MyDayDigestService,
   ) {}
 
   onModuleInit() {
@@ -49,7 +56,22 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
     this.worker.on("error", (err) => this.logger.warn(`worker error: ${err.message}`));
     this.timers.push(setInterval(() => void this.recover().catch(() => undefined), POLL_MS));
     this.timers.push(setInterval(() => void this.maintenance().catch((e: Error) => this.logger.warn(e.message)), MAINTENANCE_MS));
+    if (config().MY_DAY_DIGEST_ENABLED) this.startDigest();
     this.logger.log("background worker started");
+  }
+
+  /**
+   * The My Day digest tick as a BullMQ job scheduler: one tick per interval across every API and
+   * worker process sharing this Redis, so members aren't processed twice in parallel.
+   */
+  private startDigest() {
+    const opts = { connection: this.workerConnection!, prefix: config().REDIS_PREFIX };
+    this.digestQueue = new Queue(MY_DAY_QUEUE, opts);
+    void this.digestQueue
+      .upsertJobScheduler("my-day-tick", { every: DIGEST_TICK_MS }, { name: "tick", opts: { removeOnComplete: 100, removeOnFail: 100 } })
+      .catch((e: Error) => this.logger.warn(`digest scheduler: ${e.message}`));
+    this.digestWorker = new Worker(MY_DAY_QUEUE, async () => this.digest.tick(), { ...opts, concurrency: 1 });
+    this.digestWorker.on("error", (err) => this.logger.warn(`digest worker error: ${err.message}`));
   }
 
   /** Re-enqueue committed-but-undelivered events. */
@@ -113,6 +135,8 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
   async onModuleDestroy() {
     for (const t of this.timers) clearInterval(t);
     await this.worker?.close().catch(() => undefined);
+    await this.digestWorker?.close().catch(() => undefined);
+    await this.digestQueue?.close().catch(() => undefined);
     // BullMQ does not close connections it was given; close ours so the process can exit.
     this.workerConnection?.disconnect();
   }

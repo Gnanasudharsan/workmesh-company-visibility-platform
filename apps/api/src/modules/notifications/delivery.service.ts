@@ -10,6 +10,7 @@ import {
 } from "@workmesh/core";
 import { Db } from "../../common/db.service";
 import { MetricsService } from "../../common/metrics.service";
+import { DIGEST_EVENT, MyDayDigestService } from "../me/digest.service";
 import { PeopleService } from "../org/people.service";
 import { AuthzService } from "../policy/authz.service";
 import type { ViewerScope } from "../policy/authz.types";
@@ -46,11 +47,14 @@ export class DeliveryService {
     private readonly people: PeopleService,
     private readonly realtime: RealtimePublisher,
     private readonly metrics: MetricsService,
+    private readonly digest: MyDayDigestService,
   ) {}
 
   async deliver(outboxId: string): Promise<"delivered" | "skipped"> {
     const event = await this.db.system.outboxEvent.findUnique({ where: { id: outboxId } });
     if (!event || event.processedAt) return "skipped";
+    // The digest is built per recipient with their own AuthContext (docs/MY_DAY.md).
+    if (event.type === DIGEST_EVENT) return this.digest.deliver(event);
     const end = this.metrics.jobDuration.startTimer({ type: event.type });
     const payload = event.payload as Payload;
     const actorId = (payload.actorId as string | null) ?? null;

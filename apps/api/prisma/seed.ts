@@ -14,7 +14,7 @@ import { MERIDIAN, NORTHSTAR, type PersonDef } from "./seed-data";
 import { seedWork } from "./seed-work";
 
 const TENANT_TABLES = [
-  "audit_events", "outbox_events", "notification_preferences", "notifications", "action_items", "decisions", "agenda_items",
+  "my_day_markers", "audit_events", "outbox_events", "notification_preferences", "notifications", "action_items", "decisions", "agenda_items",
   "meeting_projects", "meeting_participants", "meetings", "dependencies", "blocker_events", "blockers", "comments",
   "update_acknowledgements", "update_revisions", "progress_updates", "change_events", "work_items", "milestones",
   "access_grants", "project_members", "projects", "initiatives", "company_goals", "delegations", "reporting_lines",

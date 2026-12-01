@@ -48,6 +48,8 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const TOKEN = new RegExp(`\\[\\[?\\s*([a-z_]+)\\s*[:#]\\s*(${UUID})\\s*\\]?\\]`, "gi");
 /** [[R3]] — the per-request handle shown next to each record — also [R3], [[ref:R3]], [[R3, R5]]. */
 const REF_TOKEN = /\[\[?\s*(?:ref\s*[:#]\s*)?(R\d{1,4}(?:\s*[,;]\s*R\d{1,4})*)\s*\]?\]/gi;
+/** (R3) and (R3, R5): a handle in parentheses, which small models write instead of [[R3]]. */
+const PAREN_REF = /\(\s*(?:ref\s*[:#]\s*)?(R\d{1,4}(?:\s*[,;]\s*R\d{1,4})*)\s*\)/gi;
 const BARE_UUID = new RegExp(UUID, "gi");
 
 /** Web routes for each citable record kind, built on the server — never taken from the model. */
@@ -103,6 +105,7 @@ export function finalizeAnswer(text: string, ledger: CitationLedger): { answer: 
     return `[${n}]`;
   };
   out = out.replace(REF_TOKEN, (_m, refs: string) => refs.split(/\s*[,;]\s*/).map((r) => cite(ledger.byRef(r))).join(""));
+  out = out.replace(PAREN_REF, (_m, refs: string) => refs.split(/\s*[,;]\s*/).map((r) => cite(ledger.byRef(r))).join(""));
   out = out.replace(TOKEN, (_m, _type: string, id: string) => cite(ledger.byId(id.toLowerCase())));
 
   out = out.replace(BARE_UUID, () => {

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useUi } from "@/lib/store";
@@ -38,5 +38,14 @@ describe("progress update composer", () => {
     await userEvent.setup().selectOptions(screen.getByLabelText("Who can see this"), "PRIVATE");
     expect(screen.getByRole("button", { name: "Publish update" })).toBeDisabled();
     expect(screen.getByText(/Only you\./)).toBeInTheDocument();
+  });
+
+  it("keeps a preset project when the project options load after it opens", async () => {
+    useUi.setState({ composer: { open: false } });
+    mockFetch({ "/projects": projects });
+    renderWithData(<UpdateComposer />, { "/people": [] });
+    act(() => useUi.getState().openComposer({ projectId: "p1" }));
+    await waitFor(() => expect((screen.getByLabelText("Project") as HTMLSelectElement).value).toBe("p1"));
+    expect((screen.getByLabelText("Project") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("Payment Gateway Integration (PGW)");
   });
 });

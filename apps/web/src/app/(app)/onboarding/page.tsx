@@ -30,7 +30,7 @@ interface Onboarding {
 function EmployeeWelcome() {
   const router = useRouter();
   const { data, error, isLoading, refetch } = useApi<Onboarding>("/onboarding");
-  const done = useAction(() => api.post("/onboarding/complete"), { invalidate: ["/auth/me"], onSuccess: () => router.push("/home") });
+  const done = useAction(() => api.post("/onboarding/complete"), { invalidate: ["/auth/me"], onSuccess: () => router.push("/my-day") });
   if (error) return <ErrorState error={error} onRetry={refetch} />;
   if (isLoading || !data) return <LoadingCards />;
   return (
@@ -62,7 +62,7 @@ function EmployeeWelcome() {
       {data.departmentWork.length > 0 && <Card><CardHeader title="Also happening in your department" /><CardBody className="flex flex-wrap gap-2">{data.departmentWork.map((p) => <Link key={p.id} href={`/projects/${p.id}`} className="rounded-lg border border-line px-2.5 py-1.5 text-[13px] hover:border-brand">{p.name}</Link>)}</CardBody></Card>}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
         <p className="text-[13.5px]">Next: explore the {data.peopleCount} people on the Company Map, then share your first update.</p>
-        <div className="flex gap-2"><ButtonLink href="/map"><Map className="h-4 w-4" /> Company Map</ButtonLink><Button variant="primary" loading={done.isPending} onClick={() => done.mutate(undefined)}>Go to my home <ArrowRight className="h-4 w-4" /></Button></div>
+        <div className="flex gap-2"><ButtonLink href="/map"><Map className="h-4 w-4" /> Company Map</ButtonLink><Button variant="primary" loading={done.isPending} onClick={() => done.mutate(undefined)}>Go to My Day <ArrowRight className="h-4 w-4" /></Button></div>
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ SHELL := /bin/bash
 PNPM := corepack pnpm
 COMPOSE := docker compose --env-file .env
 
-.PHONY: docs-check loadtest help setup env install up down dev seed migrate test test-core test-api test-web lint typecheck build e2e screenshots demo clean-db logs
+.PHONY: docs-check loadtest help setup env install up down dev seed migrate test test-core test-api test-web lint typecheck build e2e-build e2e screenshots demo clean-db logs
 
 help: ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -59,10 +59,17 @@ typecheck: ## Type-check all packages
 build: ## Production build of all packages
 	$(PNPM) -r --workspace-concurrency=1 run build
 
-e2e: up ## Run Playwright critical-journey tests against a freshly seeded stack
+# Playwright starts the API from apps/api/dist (and, with CI set, the web app from its .next build), so both
+# are rebuilt first: a stale build can't be tested. Locally the web app runs `next dev` from source.
+e2e-build:
+	$(PNPM) --filter @workmesh/core build
+	$(PNPM) --filter @workmesh/api build
+	@if [ -n "$$CI" ]; then $(PNPM) --filter @workmesh/web build; fi
+
+e2e: up e2e-build ## Run Playwright critical-journey tests against a freshly seeded stack (rebuilds first)
 	$(PNPM) --filter @workmesh/web run e2e
 
-screenshots: up ## Capture real application screenshots into docs/screenshots
+screenshots: up e2e-build ## Capture real application screenshots into docs/screenshots (rebuilds first)
 	$(PNPM) --filter @workmesh/web run screenshots
 
 demo: setup ## Set up everything and start the app with demo data

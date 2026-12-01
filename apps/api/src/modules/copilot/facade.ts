@@ -36,10 +36,12 @@ export function createReadApi(s: CopilotServices, ctx: AuthContext) {
     project: (id: string) => s.projects.get(ctx, id),
     /** Details-only activity; the service itself 404s below details access. */
     projectActivity: (id: string) => s.projects.activity(id),
-    blockers: (f: { projectId: string; open?: boolean }) => s.blockers.list(ctx, { scope: "all", ...f }),
+    /** Every blocker the viewer may see, optionally for one project. */
+    blockers: (f: { projectId?: string; open?: boolean }) => s.blockers.list(ctx, { scope: "all", ...f }),
     /** Published updates only: drafts are never passed to the model. */
     updates: (f: { projectId?: string; authorId?: string; since?: Date; limit?: number }) => s.updates.list(ctx, { ...f, drafts: false }),
-    dependencies: (focusProjectId: string) => s.dependencies.explorer(ctx, focusProjectId),
+    /** The viewer's dependency graph around one project, or all of it without a focus. */
+    dependencies: (focusProjectId?: string) => s.dependencies.explorer(ctx, focusProjectId),
     goalTree: () => s.goals.tree(ctx),
     person: (id: string) => s.directory.person(ctx, id),
     team: (id: string) => s.directory.team(ctx, id),

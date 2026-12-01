@@ -39,6 +39,15 @@ const schema = z.object({
   COPILOT_MAX_TOOL_CALLS: z.coerce.number().int().min(1).max(20).default(6),
   /** Whole-question budget, model calls and tools included. */
   COPILOT_TIMEOUT_MS: z.coerce.number().int().min(100).max(300_000).default(45_000),
+  /** Morning My Day digest (docs/MY_DAY.md). On unless set to "false"; members opt out per type. */
+  MY_DAY_DIGEST_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => v !== "false"),
+  /** Local hour the digest is due, in each member's own time zone. */
+  MY_DAY_DIGEST_HOUR: z.coerce.number().int().min(0).max(23).default(8),
+  /** Used when a member has no time zone, or an invalid one (IANA names, e.g. "Europe/Berlin"). */
+  DIGEST_DEFAULT_TIMEZONE: z.string().default("UTC"),
 });
 
 export type AppConfig = z.infer<typeof schema>;
