@@ -58,8 +58,9 @@ const helpers = (topic: string) => (tool: ToolFn) => from(tool, "find_helpers", 
 
 const goals = (tool: ToolFn) =>
   from(tool, "goals_at_risk", {}, (r) => {
-    const risky = arr(r.goals).filter((g) => Number(g.atRisk) + Number(g.blocked) > 0);
-    return [...risky.slice(0, 3).map(title), ...risky.flatMap((g) => titles(g.projectsAtRisk, 2))].filter((x): x is string => !!x);
+    // The same facts as before the evidence tool: goals with unhealthy projects, and two of those projects each.
+    const risky = arr(r.goalsAtRisk).filter((g) => Number((g.health as Anyish).unhealthyProjects) > 0);
+    return [...risky.slice(0, 3).map(title), ...risky.flatMap((g) => titles(g.unhealthyProjects, 2))].filter((x): x is string => !!x);
   });
 
 const project = (name: string) => (tool: ToolFn) =>

@@ -66,7 +66,7 @@ function listRefs([tool, input]: ToolCase): string[] {
     case "project_changes":
       return id ? [`/api/projects/${id}/activity`, `/api/updates?projectId=${id}`, `/api/blockers?projectId=${id}`] : [];
     case "goals_at_risk":
-      return ["/api/goals"];
+      return ["/api/goals", "/api/blockers?open=true", "/api/dependencies"];
     default:
       return [];
   }
@@ -195,15 +195,112 @@ describe("Ask the Mesh tool layer", () => {
     it("aggregates match the existing API and cover only visible projects", async () => {
       const goals = (await get(who, "/api/goals")) as { goals: Array<{ id: string; projectCount: number; atRisk: number; blocked: number; progress: number | null }> };
       const body = await tool(who, "goals_at_risk", {});
-      const toolGoals = (body.result.goals ?? []) as Array<{ id: string; projectCount: number; atRisk: number; blocked: number; progress: number | null }>;
-      expect(toolGoals.map((g) => g.id).sort()).toEqual(goals.goals.map((g) => g.id).sort());
-      for (const g of toolGoals) {
+      const risky = (body.result.goalsAtRisk ?? []) as Array<{ id: string; health: { projects: number; unhealthyProjects: number; blockedProjects: number; progress: number | null } }>;
+      const others = (body.result.goalsWithoutRiskEvidence ?? []) as Array<{ id: string; projects: number; progress: number | null }>;
+      expect([...risky, ...others].map((g) => g.id).sort()).toEqual(goals.goals.map((g) => g.id).sort());
+      for (const g of risky) {
         const api = goals.goals.find((x) => x.id === g.id)!;
-        expect({ projectCount: g.projectCount, atRisk: g.atRisk, blocked: g.blocked, progress: g.progress }).toEqual({ projectCount: api.projectCount, atRisk: api.atRisk, blocked: api.blocked, progress: api.progress });
+        expect(g.health).toEqual({ projects: api.projectCount, unhealthyProjects: api.atRisk, blockedProjects: api.blocked, progress: api.progress });
+      }
+      for (const g of others) {
+        const api = goals.goals.find((x) => x.id === g.id)!;
+        expect({ projects: g.projects, progress: g.progress, atRisk: api.atRisk }).toEqual({ projects: api.projectCount, progress: api.progress, atRisk: 0 });
       }
       const visible = ((await get(who, "/api/projects")) as Array<{ id: string }>).map((p) => p.id);
-      const counted = toolGoals.reduce((n, g) => n + g.projectCount, 0);
+      const counted = risky.reduce((n, g) => n + g.health.projects, 0) + others.reduce((n, g) => n + g.projects, 0);
       expect(counted).toBeLessThanOrEqual(visible.length);
+    });
+
+    it("goal evidence: unhealthy projects, aging blockers and dependency problems, each a record with an id", async () => {
+      type Ref = { type: string; id: string; title: string } | null;
+      type Goal = {
+        id: string;
+        unhealthyProjects: Array<{ type: string; id: string; health: string; healthReasons: string[] }>;
+        agingBlockers: Array<{ type: string; id: string; ageDays: number; state: string; project: Ref }>;
+        dependencyProblems?: {
+          confirmed?: Array<{ project: Ref; reasons: string[]; dependencies?: Array<{ type: string; id: string; state: string }> }>;
+          potential?: Array<{ project: Ref }>;
+        };
+      };
+      const body = await tool(who, "goals_at_risk", {});
+      // Empty sections are left out of the result; read them as empty lists.
+      const goals = (body.result.goalsAtRisk as Array<Partial<Goal> & { id: string }>).map((g) => ({
+        id: g.id,
+        unhealthyProjects: g.unhealthyProjects ?? [],
+        agingBlockers: g.agingBlockers ?? [],
+        confirmed: (g.dependencyProblems?.confirmed ?? []).map((c) => ({ ...c, dependencies: c.dependencies ?? [] })),
+        potential: g.dependencyProblems?.potential ?? [],
+      }));
+      const tree = (await get(who, "/api/goals")) as { goals: Array<{ id: string; initiatives: Array<{ projects: Array<{ id: string; health: string }> }> }> };
+      const openBlockers = (await get(who, "/api/blockers?open=true")) as Array<{ id: string; ageDays: number }>;
+      const deps = (await get(who, "/api/dependencies")) as { impact: { confirmed: Array<{ id: string }>; potential: Array<{ id: string }> } };
+      for (const g of goals) {
+        const own = new Set(tree.goals.find((x) => x.id === g.id)!.initiatives.flatMap((i) => i.projects.map((p) => p.id)));
+        for (const p of g.unhealthyProjects) {
+          expect(p.type).toBe("project");
+          expect(own.has(p.id)).toBe(true);
+          expect(["AT_RISK", "OFF_TRACK", "BLOCKED"]).toContain(p.health);
+        }
+        for (const b of g.agingBlockers) {
+          expect(b.type).toBe("blocker");
+          expect(b.ageDays).toBeGreaterThanOrEqual(body.result.agingAfterDays as number);
+          expect(b.state).not.toBe("RESOLVED");
+          expect(own.has(b.project!.id)).toBe(true);
+          expect(openBlockers.map((x) => x.id)).toContain(b.id);
+        }
+        const confirmed = g.confirmed.map((c) => c.project!.id);
+        const potential = g.potential.map((c) => c.project!.id);
+        // Confirmed problems and potential impact are kept apart, and both come from the existing impact model.
+        expect(confirmed.filter((id) => potential.includes(id))).toEqual([]);
+        for (const id of confirmed) expect(deps.impact.confirmed.map((c) => c.id)).toContain(id);
+        for (const id of potential) expect(deps.impact.potential.map((c) => c.id)).toContain(id);
+        for (const id of [...confirmed, ...potential]) expect(own.has(id)).toBe(true);
+        for (const c of g.confirmed) {
+          expect(c.reasons.length).toBeGreaterThan(0);
+          for (const d of c.dependencies) expect({ type: d.type, problem: ["BLOCKED", "AT_RISK"].includes(d.state) }).toEqual({ type: "dependency", problem: true });
+        }
+        // A goal is listed as at risk only with evidence.
+        expect(g.unhealthyProjects.length + g.agingBlockers.length + confirmed.length).toBeGreaterThan(0);
+      }
+      // Every record in the result is citable: the ledger holds each one.
+      const ids = new Set(body.records.map((r) => r.id));
+      for (const g of goals) for (const x of [...g.unhealthyProjects, ...g.agingBlockers]) expect(ids.has(x.id)).toBe(true);
+    });
+
+    it("the seeded Northstar data gives this persona real goal-risk evidence", async () => {
+      if (who === "noah") return;
+      const goals = (await tool(who, "goals_at_risk", {})).result.goalsAtRisk as Array<{ unhealthyProjects?: unknown[] }>;
+      expect(goals.length).toBeGreaterThan(0);
+      expect(goals.flatMap((g) => g.unhealthyProjects ?? []).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("aging blockers", () => {
+    it("an open blocker older than a week becomes goal evidence, only for personas who can see it", async () => {
+      // Seeded blockers are created at seed time; backdate one on Checkout Launch and one on Atlas.
+      const [chk, atl] = await Promise.all([
+        prisma.blocker.findFirstOrThrow({ where: { projectId: P().CHK, state: { not: "RESOLVED" } } }),
+        prisma.blocker.findFirstOrThrow({ where: { projectId: P().ATL, state: { not: "RESOLVED" } } }),
+      ]);
+      const old = new Date(Date.now() - 10 * 86_400_000);
+      await prisma.blocker.updateMany({ where: { id: { in: [chk.id, atl.id] } }, data: { createdAt: old } });
+      try {
+        refCache.clear();
+        const aging = async (who: Persona) =>
+          ((await tool(who, "goals_at_risk", {})).result.goalsAtRisk as Array<{ agingBlockers?: Array<{ id: string; ageDays: number }> }>).flatMap((g) => g.agingBlockers ?? []);
+        for (const who of ["maya", "daniel", "priya", "sam"] as const) {
+          const found = await aging(who);
+          expect(found.map((b) => b.id)).toContain(chk.id);
+          expect(found.find((b) => b.id === chk.id)!.ageDays).toBeGreaterThanOrEqual(10);
+          expect(found.map((b) => b.id)).not.toContain(atl.id);
+        }
+        expect((await aging("elena")).map((b) => b.id)).toEqual(expect.arrayContaining([chk.id, atl.id]));
+        expect(JSON.stringify(await tool("noah", "goals_at_risk", {}))).not.toContain(chk.id);
+      } finally {
+        await prisma.blocker.update({ where: { id: chk.id }, data: { createdAt: chk.createdAt } });
+        await prisma.blocker.update({ where: { id: atl.id }, data: { createdAt: atl.createdAt } });
+        refCache.clear();
+      }
     });
   });
 

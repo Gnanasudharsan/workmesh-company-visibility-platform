@@ -25,7 +25,7 @@ export const TOOL_SPECS: ToolSpec[] = TOOLS.map((t) => {
 class Timeout extends Error {}
 
 /** Any citation token, valid or not: `[[R3]]`, `[R3]`, `[[ref:R3]]`, `[[project:<uuid>]]`. */
-const HAS_CITATION = /\[\[?\s*(?:ref\s*[:#]\s*)?R\d|\[\[?\s*[a-z_]+\s*[:#]\s*[0-9a-f]{8}-/i;
+const HAS_CITATION = /\[\[?\s*(?:ref\s*[:#]\s*)?R\d|\(\s*(?:ref\s*[:#]\s*)?R\d{1,4}\s*[,;)]|\[\[?\s*[a-z_]+\s*[:#]\s*[0-9a-f]{8}-/i;
 /** Drafts that already say nothing was found are never pushed to cite something. */
 const SAYS_NOT_FOUND = /\b(couldn'?t|could not|can'?t|cannot|unable to|didn'?t|did not)\s+find\b|\bno (information|records?|results?|data)\b|\bnot found\b/i;
 

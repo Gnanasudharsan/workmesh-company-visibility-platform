@@ -1,6 +1,6 @@
 # My Day — personal daily brief and "Waiting on me"
 
-> Status: **Phase 1 done** (deadline guard). The rest is design; each phase updates this file and
+> Status: **Phases 1–2 done** (deadline guard, goals-at-risk evidence tool). The rest is design; each phase updates this file and
 > [PROGRESS.md](../PROGRESS.md) as it lands.
 
 My Day is a personal landing page for the signed-in person, about their own work. It has four sections:
@@ -129,7 +129,7 @@ deterministic sections never depend on it.
 | --- | --- | --- |
 | 0 | This design and a PROGRESS entry; ignore the generated `apps/web/AGENTS.md` | `docs(my-day): design for My Day brief and Waiting on me inbox` |
 | 1 ✅ | Deadline guard: one tested detection module (`apps/api/src/modules/copilot/deadline-guard.ts`, shared with eval scoring) that strips prediction sentences from the draft *before* citation validation (so removed sentences lose their citations), standard answer if nothing cited remains, plus an eval deadline-prediction rate across all answers. Re-scoring the 156 saved answers: 1/156 predicted before (Elena, "unlikely to ship on time"); the guard changes exactly that one answer and none of the other 155 | `fix(copilot): server-side guard against deadline predictions` |
-| 2 | Goals-at-risk evidence tool: visible goals with health, aging open blockers, unhealthy child projects, and dependency problems (confirmed vs potential), each with a record id; per-persona tests; eval recall before and after (baseline 0.17) | `feat(copilot): goals-at-risk evidence tool` |
+| 2 ✅ | Goals-at-risk evidence tool: visible goals with health, aging open blockers (≥ 7 days), unhealthy child projects, and dependency problems (confirmed vs potential), each with a record id; per-persona tests. Live eval: goals-at-risk recall **0.17 → 1.00**, leaks 0, deadline predictions 0/156. Root cause of the low baseline: the model cited as `(R1)`, which validation treated as uncited; on the retry it gave up. Parenthesized handles now count (ledger-validated) | `feat(copilot): goals-at-risk evidence tool` |
 | 3 | `GET /api/me/waiting-on-me` with policy-computed actions; per-persona, restricted and tenant tests | `feat(api): Waiting on me inbox` |
 | 4 | My Day page as the default landing after login (an explicit `next` and workspace switching still win), the four sections, the server-side last-visit marker, optional narrative, states, accessibility, component tests, and a Playwright journey for Maya and Daniel | `feat(web): My Day brief page` |
 | 5 | One-click actions (resolve blocker with a mandatory note, quick update, dependency problem) through existing endpoints, optimistic with rollback; a new endpoint is proposed first if needed | `feat(web): one-click actions on Waiting on me` |

@@ -92,7 +92,7 @@ counts the viewer couldn't list themselves.
 | `project_changes` | "What changed on X this week?" | `{ project, sinceDays?: 1..30 = 7 }` | `ProjectsService.get` → `ProjectsService.activity(id)` (details only), `UpdatesService.list(ctx, { projectId, since })`, `BlockersService.list(ctx, { projectId })` filtered by date |
 | `person_work` | "What is <person> working on?" | `{ person: name \| id \| "me" }` | `DirectoryService.person(ctx, id)`: projects, assignments (the service returns them only when `canViewMemberWork`), recent published updates |
 | `find_helpers` | "Who owns or can help with <topic>?" | `{ topic: string(1..100) }` | `SearchService.search(ctx, topic, ["people","teams","projects"])` → `DirectoryService.team(ctx, id)` for leads and contacts |
-| `goals_at_risk` | "Which goals are at risk and why?" | `{}` | `GoalsService.tree(ctx)`: aggregates computed over visible projects only, with each project's `healthReasons` |
+| `goals_at_risk` | "Which goals are at risk and why?" | `{}` | `GoalsService.tree(ctx)`, `BlockersService.list(ctx, { open })` and `DependenciesService.explorer(ctx)`: goals with risk evidence (`goalsAtRisk`) and the rest in brief (`goalsWithoutRiskEvidence`). Each goal at risk carries its health roll-up over visible projects, its unhealthy projects with `healthReasons`, open blockers on its projects older than 7 days (`agingBlockers`), and dependency problems with `confirmed` kept apart from `potential`. Every item is a record with its id; empty sections are left out |
 
 Notes:
 
@@ -154,7 +154,8 @@ result and the records it added to the citation ledger.
 4. The model cites records by **handle**. In the model's copy of each tool result, every titled record gets a short
    per-request `ref` (`R1`, `R2`, …), and the model writes `[[R3]]`. Copying a 36-character UUID was where small
    local models failed most. The validator keeps a handle only if this request's ledger issued it; legacy
-   `[[project:<uuid>]]` tokens still work. Kept tokens are renumbered `[1]`, `[2]`… with
+   `[[project:<uuid>]]` tokens still work, and so does a handle in parentheses, `(R3)`, which the 7B model
+   writes in long list answers. Kept tokens are renumbered `[1]`, `[2]`… with
    `citations[] = { n, type, id, title, href, map }`. Title, href and map target come from the ledger and
    server-side maps, never from the model. Handles passed back as tool inputs are translated to ids by the runner.
    The result returned to the dev endpoint is never changed.
@@ -299,6 +300,9 @@ which is git-ignored.
   - The model often leaving citations out, which the cited-or-nothing rule then turns into the standard answer
     (now one citation retry).
   - "Mobile App 3.0" never resolving (now the name fallback).
+  - Goals at risk (recall 0.17): the model wrote good answers but cited them as `(R1)`. They were treated as
+    uncited, and on the citation retry the model gave up with the standard answer. Parenthesized handles now count
+    as citations, still validated against the ledger, and `goals_at_risk` returns evidence shaped around the question.
   - Memory pressure: with other Docker stacks running on a 16 GB Mac, generation fell to 0.1 tokens/s.
   Even at temperature 0, Ollama's cache reuse between requests makes answers vary slightly from run to run.
 
