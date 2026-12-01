@@ -308,8 +308,6 @@ Opaque 256-bit session tokens in HTTP-only `SameSite=Lax` cookies (only SHA-256 
   name silently uses `DIGEST_DEFAULT_TIMEZONE`. "Since my last visit" moves when the page loads, so a reload shows
   only what changed since that load. There's no "acknowledge" for dependency problems: the one-click action changes
   the dependency's state. "Summarize my day" inherits the copilot's limits above.
-- `make e2e` and `make screenshots` reuse a running stack and start the API from `apps/api/dist`, so run
-  `pnpm --filter @workmesh/api build` first after API changes (CI builds fresh).
 
 ## Future roadmap
 

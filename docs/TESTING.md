@@ -6,7 +6,7 @@
 | API integration (real Postgres + Redis) | `apps/api/test/*.int.spec.ts` | Jest, Supertest, socket.io-client | 94 |
 | API unit (Ask the Mesh) | `apps/api/src/**/*.spec.ts` | Jest | 45 |
 | Web components & client | `apps/web/src/**/*.test.ts(x)` | Vitest, Testing Library, jsdom | 34 |
-| End-to-end journeys + responsive/a11y checks | `apps/web/e2e/*.spec.ts` | Playwright (Chromium) | 15 |
+| End-to-end journeys + responsive/a11y checks | `apps/web/e2e/*.spec.ts` | Playwright (Chromium) | 19 |
 
 Ask the Mesh tests never call a model: they use the scripted fake provider. The live, model-graded eval
 (`pnpm --filter @workmesh/api eval:copilot`, results in [COPILOT_EVALS.md](COPILOT_EVALS.md)) runs locally only;
@@ -19,7 +19,7 @@ make test        # core + API integration + web unit tests (starts Postgres/Redi
 ```
 
 ```bash
-make e2e         # reseeds demo data, starts API + web if not running, runs journeys A–H
+make e2e         # rebuilds core + API, reseeds demo data, starts API + web if not running, runs journeys A–I
 ```
 
 Playwright starts the API with `COPILOT_ENABLED=true COPILOT_PROVIDER=fake` (journeys never call a model) and
