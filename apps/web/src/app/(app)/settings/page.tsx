@@ -28,6 +28,7 @@ const DESCRIPTIONS: Record<string, string> = {
   PROJECT_STATUS_CHANGED: "A project you're on changes status",
   WORK_ASSIGNED: "Work is assigned to you",
   BLOCKER_ESCALATED: "An unowned serious blocker in your line needs an owner",
+  MY_DAY_DIGEST: "A short summary of your My Day each morning, around 8:00 in the time zone on your profile",
 };
 
 function SettingsInner() {

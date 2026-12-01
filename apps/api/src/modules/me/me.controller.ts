@@ -6,8 +6,10 @@ import { Auth, NoRequestTransaction } from "../../common/decorators";
 import { notFound } from "../../common/errors";
 import { requireOrg, type RequestAuth } from "../../common/request-auth";
 import { V } from "../../common/zod.pipe";
+import { isDemo } from "../auth/auth.controller";
 import { CopilotAgent, type AskResult } from "../copilot/agent";
 import { copilotAuth, copilotEnabled, copilotLimit } from "../copilot/copilot.controller";
+import { MyDayDigestService } from "./digest.service";
 import { MyDayService } from "./my-day.service";
 import { WaitingOnMeService } from "./waiting-on-me.service";
 
@@ -27,6 +29,7 @@ export class MeController {
     private readonly waiting: WaitingOnMeService,
     private readonly myDay: MyDayService,
     private readonly agent: CopilotAgent,
+    private readonly digest: MyDayDigestService,
   ) {}
 
   @Get("waiting-on-me")
@@ -57,5 +60,17 @@ export class MeController {
     // No user text: the body must be empty. Checked after the off switch, like Ask the Mesh.
     if (!EMPTY.safeParse(body ?? {}).success) throw new BadRequestException({ code: "VALIDATION_FAILED", message: "Some fields are invalid", issues: [] });
     return this.agent.ask(copilotAuth(auth, req), MY_DAY_QUESTION);
+  }
+
+  /**
+   * Local development only (DEMO_MODE): queues today's morning digest for the signed-in member
+   * through the same outbox path as the schedule. Still one digest per member per local day.
+   */
+  @Post("my-day/dev/digest")
+  @HttpCode(200)
+  devDigest(@Auth() auth: RequestAuth, @Body() body: unknown) {
+    if (!isDemo()) throw notFound();
+    if (!EMPTY.safeParse(body ?? {}).success) throw new BadRequestException({ code: "VALIDATION_FAILED", message: "Some fields are invalid", issues: [] });
+    return this.digest.trigger(requireOrg(auth).membershipId);
   }
 }

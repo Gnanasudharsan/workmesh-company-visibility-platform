@@ -20,7 +20,8 @@ export type DomainEventType =
   | "decision.recorded"
   | "action_item.assigned"
   | "meeting.brief_ready"
-  | "meeting.changed";
+  | "meeting.changed"
+  | "my_day.digest";
 
 /**
  * Transactional outbox. `emit` writes the event row in the caller's transaction; delivery is

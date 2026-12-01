@@ -26,7 +26,8 @@ export type NotificationType =
   | "DEPENDENCY_CHANGED"
   | "PROJECT_STATUS_CHANGED"
   | "WORK_ASSIGNED"
-  | "BLOCKER_ESCALATED";
+  | "BLOCKER_ESCALATED"
+  | "MY_DAY_DIGEST";
 
 export const NOTIFICATION_TYPES: NotificationType[] = [
   "BLOCKER_ASSIGNED",
@@ -46,6 +47,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   "PROJECT_STATUS_CHANGED",
   "WORK_ASSIGNED",
   "BLOCKER_ESCALATED",
+  "MY_DAY_DIGEST",
 ];
 
 /** Notification types that are bucketed (collapsed) per entity per time window. */

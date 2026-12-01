@@ -34,8 +34,9 @@ import { CopilotSuggestions } from "./copilot/suggestions";
 import { CopilotReadFacade } from "./copilot/facade";
 import { CopilotToolRunner } from "./copilot/tool-runner";
 import { MeController } from "./me/me.controller";
+import { MyDayDigestService } from "./me/digest.service";
 import { MyDayService } from "./me/my-day.service";
 import { WaitingOnMeService } from "./me/waiting-on-me.service";
 
 export const FEATURE_CONTROLLERS: Type<unknown>[] = [WorkController, UpdatesController, GraphController, MeetingsController, NotificationsController, DashboardController, CopilotController, MeController];
-export const FEATURE_PROVIDERS: Provider[] = [ChangesService, ProjectMetricsService, ProjectsService, ItemsService, GoalsService, UpdatesService, BlockersService, DependenciesService, GraphService, MeetingsService, RealtimePublisher, DeliveryService, WorkerService, RealtimeGateway, SearchService, DirectoryService, DashboardService, AdminService, CopilotReadFacade, CopilotToolRunner, FakeCopilotProvider, CopilotProviders, CopilotAgent, CopilotSuggestions, WaitingOnMeService, MyDayService];
+export const FEATURE_PROVIDERS: Provider[] = [ChangesService, ProjectMetricsService, ProjectsService, ItemsService, GoalsService, UpdatesService, BlockersService, DependenciesService, GraphService, MeetingsService, RealtimePublisher, DeliveryService, WorkerService, RealtimeGateway, SearchService, DirectoryService, DashboardService, AdminService, CopilotReadFacade, CopilotToolRunner, FakeCopilotProvider, CopilotProviders, CopilotAgent, CopilotSuggestions, WaitingOnMeService, MyDayService, MyDayDigestService];

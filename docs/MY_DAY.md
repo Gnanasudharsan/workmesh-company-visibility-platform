@@ -1,7 +1,7 @@
 # My Day — personal daily brief and "Waiting on me"
 
-> Status: **Phases 1–5 done** (deadline guard, goals-at-risk evidence tool, `GET /api/me/waiting-on-me`, the My Day
-> page, one-click actions). The rest is design; each phase updates this file and [PROGRESS.md](../PROGRESS.md) as it lands.
+> Status: **Phases 1–6 done** (deadline guard, goals-at-risk evidence tool, `GET /api/me/waiting-on-me`, the My Day
+> page, one-click actions, morning digest). The rest is design; each phase updates this file and [PROGRESS.md](../PROGRESS.md) as it lands.
 
 My Day is a personal landing page for the signed-in person, about their own work. It has four sections:
 **Waiting on me**, **What changed on my work since my last visit**, **What's blocking my work**, and **Coming up**.
@@ -109,19 +109,26 @@ deterministic sections never depend on it.
 
 ## Morning digest (Phase 6)
 
-- **Schedule:** a BullMQ repeatable job (`my-day-tick`, every 15 minutes) on the existing worker. For each
-  organization, under `runAsTenant`, it finds active members whose local time is past 08:00 and who haven't had
-  today's digest yet. Catching up later the same local day covers worker downtime.
+- **Schedule:** a BullMQ job scheduler (`my-day-tick` on the `wm-my-day` queue, every 15 minutes) on the existing
+  worker, inline in the API or in `node dist/worker.js`. A job scheduler runs one tick per interval across every
+  process sharing the Redis. For each organization, under `runAsTenant`, the tick finds active members whose local
+  time is past `MY_DAY_DIGEST_HOUR` (default 8) and who haven't had today's digest yet. Catching up later the same
+  local day covers worker downtime. `MY_DAY_DIGEST_ENABLED=false` stops the schedule; the integration suites set it,
+  and the digest tests call the tick directly with a fixed clock.
 - **Time zone:** taken from `employee_profiles.timezone` (IANA name), falling back to `DIGEST_DEFAULT_TIMEZONE`
   (default `UTC`). The local date and hour come from `Intl.DateTimeFormat`, so DST is handled by the runtime. An
-  invalid zone falls back to the default. The member edits the time zone in Settings (Phase 6 adds the field if it
-  isn't exposed yet).
+  invalid zone falls back to the default. The time zone was already on the employee profile and is edited from the
+  member's profile page; Settings → Notifications explains where it's set. Its validation wasn't changed, so an
+  unknown name simply uses the default.
 - **Opt-in:** a new notification type, `MY_DAY_DIGEST`, under the existing per-type `notification_preferences`.
   Default on, and switched off from the existing notification settings. Muted members are skipped before anything is
   emitted.
-- **Delivery:** the tick emits a `my_day.digest` outbox event `{ memberId, localDate }`. `DeliveryService` builds the
-  digest at delivery time with **that recipient's own** `AuthContext` (counts and their own item titles only) and
-  writes one `MY_DAY_DIGEST` notification linking to `/my-day`.
+- **Delivery:** the tick emits a `my_day.digest` outbox event `{ memberId, localDate }`. `DeliveryService` hands it to
+  `MyDayDigestService`, which re-checks the recipient at delivery time (still active, still opted in, a member of the
+  event's organization under RLS) and builds their brief with **their own** `AuthContext` and `ViewerScope` in a
+  separate tenant transaction. It writes one `MY_DAY_DIGEST` notification linking to `/my-day`: counts and up to three
+  of their own Waiting on me titles. When there's nothing to report, no notification is written and the event is
+  still marked processed. Logs carry metadata only.
 - **Idempotency:** the dedupe key is `MY_DAY_DIGEST:<memberId>:<localDate>`, on the existing unique
   `(recipientId, dedupeKey)`. The tick also skips members who already have today's notification or a pending event.
   The result is one digest per member per local day.
