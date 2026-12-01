@@ -26,6 +26,8 @@ apps/web/e2e/.auth/
 .vscode/*
 !.vscode/extensions.json
 .claude/settings.local.json
+# Written by `next dev` on every run
+apps/web/AGENTS.md
 
 # logs
 *.log
