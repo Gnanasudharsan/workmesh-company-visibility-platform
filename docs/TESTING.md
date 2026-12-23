@@ -3,9 +3,9 @@
 | Layer | Location | Tool | Tests |
 | --- | --- | --- | ---: |
 | Domain core | `packages/core/src/*.test.ts` | Vitest | 91 |
-| API integration (real Postgres + Redis) | `apps/api/test/*.int.spec.ts` | Jest, Supertest, socket.io-client | 94 |
-| API unit (Ask the Mesh) | `apps/api/src/**/*.spec.ts` | Jest | 45 |
-| Web components & client | `apps/web/src/**/*.test.ts(x)` | Vitest, Testing Library, jsdom | 34 |
+| API integration (real Postgres + Redis) | `apps/api/test/*.int.spec.ts` | Jest, Supertest, socket.io-client | 161 |
+| API unit (Ask the Mesh, My Day digest) | `apps/api/src/**/*.spec.ts` | Jest | 85 |
+| Web components & client | `apps/web/src/**/*.test.ts(x)` | Vitest, Testing Library, jsdom | 49 |
 | End-to-end journeys + responsive/a11y checks | `apps/web/e2e/*.spec.ts` | Playwright (Chromium) | 19 |
 
 Ask the Mesh tests never call a model: they use the scripted fake provider. The live, model-graded eval
@@ -19,12 +19,26 @@ make test        # core + API integration + web unit tests (starts Postgres/Redi
 ```
 
 ```bash
-make e2e         # rebuilds core + API, reseeds demo data, starts API + web if not running, runs journeys A–I
+make e2e         # checks 8020/3002 are free, rebuilds core + API, reseeds demo data, starts API + web, runs journeys A–I
 ```
+
+Locally, Playwright always starts its own API (port 8020, from the fresh `apps/api/dist` build) and web app
+(3002, `next dev`), so a server that was already running can never be tested by mistake. `make e2e` and
+`make screenshots` therefore refuse to start while either port is busy, and say which process holds it:
+
+```text
+✖ Port 8020 is already in use by node (PID 12345).
+  make e2e and make screenshots start their own API (8020) and web app (3002) from fresh builds,
+  so nothing else may be listening there. Stop it with:  kill 12345
+  (or stop 'make dev' / your preview server), then run the command again.
+```
+
+Stop `make dev` (or kill the process named) and run the command again. Check on its own with `make ports-free`.
 
 Playwright starts the API with `COPILOT_ENABLED=true COPILOT_PROVIDER=fake` (journeys never call a model) and
 `AUTH_RATE_LIMIT_PER_MINUTE=200`, because the suite signs in more than 20 times a minute (the integration
-suites raise the same limit). If you reuse an API you started yourself, start it with those three variables.
+suites raise the same limit). Only CI (`CI` set) reuses a server that is already running, and that server must
+be started with those three variables.
 
 ```bash
 pnpm --filter @workmesh/api loadtest   # latency measurement against a running API

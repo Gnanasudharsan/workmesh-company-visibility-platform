@@ -3,7 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * End-to-end tests run against the real stack: Next.js (3002) + NestJS API (8020) +
  * PostgreSQL + Redis. Global setup reseeds the synthetic demo tenants first.
- * Locally, already-running dev servers are reused.
+ * Locally, Playwright always starts its own API and web app, from the build `make e2e` just made:
+ * a server that was already running could be an old build or lack the settings below.
+ * `make e2e` refuses to start while 8020 or 3002 is busy. Only CI reuses a running server.
  */
 const CI = !!process.env.CI;
 
@@ -11,7 +13,7 @@ const CI = !!process.env.CI;
  * The API runs with Ask the Mesh on and the scripted fake provider: journeys never call a real
  * model. The suite signs in more than 20 times a minute, so the login limit is raised here the
  * way the integration suites raise it (apps/api/test/env.ts); no journey tests that limit.
- * A reused local API must be started the same way (see docs/TESTING.md).
+ * In CI, a reused API must be started the same way (see docs/TESTING.md).
  */
 const API_ENV: Record<string, string> = {
   ...(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== undefined)) as Record<string, string>),
@@ -42,14 +44,14 @@ export default defineConfig({
       command: "corepack pnpm --filter @workmesh/api start",
       env: API_ENV,
       url: "http://localhost:8020/api/health",
-      reuseExistingServer: !CI,
+      reuseExistingServer: CI,
       timeout: 120_000,
       stdout: "ignore",
     },
     {
       command: CI ? "corepack pnpm --filter @workmesh/web start" : "corepack pnpm --filter @workmesh/web dev",
       url: "http://localhost:3002/login",
-      reuseExistingServer: !CI,
+      reuseExistingServer: CI,
       timeout: 180_000,
       stdout: "ignore",
     },
